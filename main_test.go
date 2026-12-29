@@ -1,6 +1,56 @@
 package main
 
-import "testing"
+import (
+	"flag"
+	"testing"
+
+	"github.com/go-git/go-git/v5"
+	"github.com/go-git/go-git/v5/config"
+)
+
+func TestRunRemoteName(t *testing.T) {
+	dir := t.TempDir()
+	outside := t.TempDir()
+	repo, err := git.PlainInit(dir, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const base = "https://example.org/"
+	for _, name := range []string{"origin", "upstream"} {
+		_, err := repo.CreateRemote(&config.RemoteConfig{Name: name, URLs: []string{base + name}})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for _, tt := range []struct {
+		name string
+		cwd  string
+		args []string
+		want string
+	}{
+		{"defaults", dir, nil, "origin"},
+		{"path only", outside, []string{dir}, "origin"},
+		{"separate value", dir, []string{"-remoteName", "upstream"}, "upstream"},
+		{"equals value", dir, []string{"-remoteName=upstream"}, "upstream"},
+		{"flag and path", outside, []string{"-remoteName", "upstream", dir}, "upstream"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Chdir(tt.cwd)
+			var got string
+			err := run(flag.NewFlagSet("gito", flag.ContinueOnError), tt.args, func(url string) error {
+				got = url
+				return nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != base+tt.want {
+				t.Errorf("opened %q, want %q", got, base+tt.want)
+			}
+		})
+	}
+}
 
 func TestToBrowserURL(t *testing.T) {
 	tests := []struct {

@@ -12,7 +12,7 @@ import (
 )
 
 func main() {
-	if err := run(); err != nil {
+	if err := run(flag.CommandLine, os.Args[1:], browser.OpenURL); err != nil {
 		_, err = os.Stderr.WriteString(err.Error() + "\n")
 		if err != nil {
 			fmt.Printf("unexpected error with: %+v", err)
@@ -22,11 +22,14 @@ func main() {
 	os.Exit(0)
 }
 
-func run() error {
-	remoteName := flag.String("remoteName", "origin", "target remote name")
+func run(flags *flag.FlagSet, args []string, openURL func(string) error) error {
+	remoteName := flags.String("remoteName", "origin", "target remote name")
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
 	targetPath := "."
-	if len(os.Args) == 2 {
-		targetPath = os.Args[1]
+	if flags.NArg() == 1 {
+		targetPath = flags.Arg(0)
 	}
 
 	r, err := git.PlainOpenWithOptions(targetPath, &git.PlainOpenOptions{
@@ -76,7 +79,7 @@ func run() error {
 		return err
 	}
 
-	err = browser.OpenURL(browserURL)
+	err = openURL(browserURL)
 	if err != nil {
 		return fmt.Errorf("cannot open browser with error: %+v", err)
 	}
